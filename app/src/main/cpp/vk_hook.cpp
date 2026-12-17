@@ -1153,7 +1153,7 @@ void addBuiltInShaders(std::vector<migoto::IniFile>& files){
  if(!builtins.empty()){files.push_back({"",std::move(builtins)});}
 }
 using UploadPixels=std::vector<std::pair<std::shared_ptr<ms::Texture>,bool>>;
-constexpr uint64_t maxResidentSkinTextures=192ull<<20,skinTextureBatch=16ull<<20,gpuBudget=256ull<<20;
+constexpr uint64_t maxResidentSkinTextures=320ull<<20,skinTextureBatch=16ull<<20,gpuBudget=512ull<<20;
 struct TextureUpload {
  struct Timing {uint64_t firstMatch=0;bool firstBound=false;};
  using AllocationKey=std::tuple<unsigned,unsigned,unsigned,VkFormat>;
