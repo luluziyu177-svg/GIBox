@@ -1485,7 +1485,7 @@ public final class ModelConverter {
             if(ranges.add(id+"|"+identity(ix)+"|"+d.start+"|"+d.base+"|"+count))indices+=count;
             input=Math.max(input,p.file.length()+(rigid?0:b.file.length())+t.file.length()+ix.file.length());}}
         long vertices=0;for(long n:streams.values())vertices+=n;
-        long estimate=vertices*128+indices*6+input+16L*1024*1024,budget=Math.min(160L*1024*1024,Runtime.getRuntime().maxMemory()/2);
+        long estimate=vertices*128+indices*6+input+16L*1024*1024,budget=Math.min(512L*1024*1024,Runtime.getRuntime().maxMemory()*3/4);
         log.append("转换内存预算：几何估算 ").append(estimate/1024/1024).append(" MiB，预算 ").append(budget/1024/1024).append(" MiB\n");
         check(estimate<=budget,"模型几何预计超出转换内存预算（"+estimate/1024/1024+" / "+budget/1024/1024+" MiB）；请减少同时转换的款式或拆分动画资源");
     }
