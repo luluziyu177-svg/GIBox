@@ -14665,6 +14665,7 @@ namespace {
 // ---------------------------------------------------------------- one-instruction redirect
 constexpr uint32_t kB=0x14000000u,kLdrX17=0x58000051u /* ldr x17, #8 */,kBrX17=0xD61F0220u;
 bool isB(uint32_t w){return (w&0xFC000000u)==kB;}
+bool isLanding(uint32_t w){return w==0xD503245Fu||w==0xD503249Fu||w==0xD50324DFu||w==0xD503233Fu;}   // bti c / j / jc, paciasp
 // The system loader on some devices exports a stub whose first words are not [bti] + b, for example
 // "stp x29, x30, [sp, #-16]!"; "mov x29, sp"; "b #0x18". A stub that only sets up the frame pointer and then
 // branches directly can be hooked at its "b"; the frame setup is harmless and stays in the stub.
@@ -14673,7 +14674,6 @@ bool stubTarget(uint32_t w0,uint32_t w1,uint32_t w2,uintptr_t at,uintptr_t& site
  if(isLanding(w0)&&isB(w1)){site=at+4;return true;}
  if(w0==0xA9BF7BFDu&&w1==0x910003FDu&&isB(w2)){site=at+8;return true;}
  return false;}
-bool isLanding(uint32_t w){return w==0xD503245Fu||w==0xD503249Fu||w==0xD50324DFu||w==0xD503233Fu;}   // bti c / j / jc, paciasp
 uintptr_t bTarget(uint32_t w,uintptr_t at){int64_t imm=int64_t(w&0x03FFFFFFu);if(imm&0x02000000){imm-=0x04000000;}return uintptr_t(int64_t(at)+imm*4);}
 bool bTo(uintptr_t from,uintptr_t to,uint32_t& out){int64_t d=int64_t(to)-int64_t(from);if(d%4||d<-(int64_t(1)<<27)||d>=(int64_t(1)<<27))return false;out=kB|(uint32_t(d/4)&0x03FFFFFFu);return true;}
 std::string instructionWords(uintptr_t at){char b[64];uint32_t w[3];std::memcpy(w,reinterpret_cast<const void*>(at),12);std::snprintf(b,sizeof b,"%08x %08x %08x",w[0],w[1],w[2]);return b;}
