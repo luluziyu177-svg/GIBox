@@ -14665,14 +14665,16 @@ namespace {
 // ---------------------------------------------------------------- one-instruction redirect
 constexpr uint32_t kB=0x14000000u,kLdrX17=0x58000051u /* ldr x17, #8 */,kBrX17=0xD61F0220u;
 bool isB(uint32_t w){return (w&0xFC000000u)==kB;}
+bool isBL(uint32_t w){return (w&0xFC000000u)==0x94000000u;}
 bool isLanding(uint32_t w){return w==0xD503245Fu||w==0xD503249Fu||w==0xD50324DFu||w==0xD503233Fu;}   // bti c / j / jc, paciasp
 // The system loader on some devices exports a stub whose first words are not [bti] + b, for example
-// "stp x29, x30, [sp, #-16]!"; "mov x29, sp"; "b #0x18". A stub that only sets up the frame pointer and then
-// branches directly can be hooked at its "b"; the frame setup is harmless and stays in the stub.
+// "stp x29, x30, [sp, #-16]!"; "mov x29, sp"; "bl #0x18". Hook such an entry at its first instruction:
+// the frame set-up is skipped, so the hook returns to the caller through the x30 it was called with, and the
+// loader's own target is reached from our page by a direct branch as usual.
 bool stubTarget(uint32_t w0,uint32_t w1,uint32_t w2,uintptr_t at,uintptr_t& site){
  if(isB(w0)){site=at;return true;}
  if(isLanding(w0)&&isB(w1)){site=at+4;return true;}
- if(w0==0xA9BF7BFDu&&w1==0x910003FDu&&isB(w2)){site=at+8;return true;}
+ if(w0==0xA9BF7BFDu&&w1==0x910003FDu&&(isB(w2)||isBL(w2))){site=at;return true;}
  return false;}
 uintptr_t bTarget(uint32_t w,uintptr_t at){int64_t imm=int64_t(w&0x03FFFFFFu);if(imm&0x02000000){imm-=0x04000000;}return uintptr_t(int64_t(at)+imm*4);}
 bool bTo(uintptr_t from,uintptr_t to,uint32_t& out){int64_t d=int64_t(to)-int64_t(from);if(d%4||d<-(int64_t(1)<<27)||d>=(int64_t(1)<<27))return false;out=kB|(uint32_t(d/4)&0x03FFFFFFu);return true;}
@@ -14688,8 +14690,11 @@ uint32_t* islandNear(uintptr_t near){const size_t page=size_t(sysconf(_SC_PAGESI
 // `site` and `jump` are the stub's branch and its new encoding, written by patch() once every entry is ready.
 struct Redirect {uintptr_t site=0;uint32_t jump=0;void* original=nullptr;std::string what;};
 bool prepare(uintptr_t at,void* hook,uint32_t* island,Redirect& r,std::string& why){uint32_t w0,w1,w2;std::memcpy(&w0,reinterpret_cast<const void*>(at),4);std::memcpy(&w1,reinterpret_cast<const void*>(at+4),4);std::memcpy(&w2,reinterpret_cast<const void*>(at+8),4);
- uintptr_t site=0;stubTarget(w0,w1,w2,at,site);const std::string before=instructionWords(at);
- if(!site){why="不是 [bti] + b 形式的入口，开头为 "+before;return false;}uint32_t insn;std::memcpy(&insn,reinterpret_cast<const void*>(site),4);uintptr_t target=bTarget(insn,site);
+ uintptr_t site=0,target=0;const std::string before=instructionWords(at);
+ if(isB(w0)){site=at;target=bTarget(w0,at);}
+ else if(isLanding(w0)&&isB(w1)){site=at+4;target=bTarget(w1,at+4);}
+ else if(w0==0xA9BF7BFDu&&w1==0x910003FDu&&(isB(w2)||isBL(w2))){site=at;target=bTarget(w2,at+8);}
+ if(!site){why="不是 [bti] + b 形式的入口，开头为 "+before;return false;}
  uint32_t back,jump;if(!bTo(reinterpret_cast<uintptr_t>(island+4),target,back)||!bTo(site,reinterpret_cast<uintptr_t>(island),jump)){why="GIBox 的页超出跳转范围";return false;}
  island[0]=kLdrX17;island[1]=kBrX17;uint64_t h=reinterpret_cast<uint64_t>(hook);std::memcpy(island+2,&h,8);island[4]=back;
  char b[128];std::snprintf(b,sizeof b,"入口 %s，+%u 处的 b 改经 0x%lx",before.c_str(),unsigned(site-at),static_cast<unsigned long>(reinterpret_cast<uintptr_t>(island)));
